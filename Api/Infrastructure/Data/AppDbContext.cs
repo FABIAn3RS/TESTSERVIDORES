@@ -1,5 +1,6 @@
 using Api.Application.Common.Data;
 using Api.Domain.Entities;
+using Api.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Infrastructure.Data;
@@ -26,23 +27,26 @@ public class AppDbContext : DbContext, IApplicationDbContext
                 .HasMaxLength(150)
                 .IsRequired();
 
+            // Mapeo del Objeto de Valor Sku (Vogen)
             entity.Property(p => p.Sku)
+                .HasConversion<Sku.EfCoreValueConverter>()
+                .HasColumnName("Sku")
                 .HasMaxLength(50)
                 .IsRequired();
 
-            // Mapeo del Objeto de Valor Price (Owned Type)
-            entity.OwnsOne(p => p.Price, price =>
-            {
-                price.Property(pr => pr.Amount)
-                    .HasColumnName("PriceAmount")
-                    .HasPrecision(18, 2)
-                    .IsRequired();
+            // Mapeo del Objeto de Valor PriceAmount (Vogen)
+            entity.Property(p => p.PriceAmount)
+                .HasConversion<MoneyAmount.EfCoreValueConverter>()
+                .HasColumnName("PriceAmount")
+                .HasPrecision(18, 2)
+                .IsRequired();
 
-                price.Property(pr => pr.Currency)
-                    .HasColumnName("PriceCurrency")
-                    .HasMaxLength(3)
-                    .IsRequired();
-            });
+            // Mapeo del Objeto de Valor PriceCurrency (Vogen)
+            entity.Property(p => p.PriceCurrency)
+                .HasConversion<Currency.EfCoreValueConverter>()
+                .HasColumnName("PriceCurrency")
+                .HasMaxLength(3)
+                .IsRequired();
         });
 
         // Configuración de la entidad User
@@ -58,16 +62,14 @@ public class AppDbContext : DbContext, IApplicationDbContext
                 .HasMaxLength(100)
                 .IsRequired();
 
-            // Mapeo del Objeto de Valor Email (Owned Type)
-            entity.OwnsOne(u => u.Email, email =>
-            {
-                email.Property(e => e.Value)
-                    .HasColumnName("Email")
-                    .HasMaxLength(255)
-                    .IsRequired();
+            // Mapeo del Objeto de Valor Email (Vogen)
+            entity.Property(u => u.Email)
+                .HasConversion<Email.EfCoreValueConverter>()
+                .HasColumnName("Email")
+                .HasMaxLength(255)
+                .IsRequired();
 
-                email.HasIndex(e => e.Value).IsUnique();
-            });
+            entity.HasIndex(u => u.Email).IsUnique();
         });
     }
 }

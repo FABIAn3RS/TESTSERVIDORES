@@ -1,38 +1,39 @@
 using System.Text.RegularExpressions;
-using Api.Domain.Common;
+using Vogen;
 
 namespace Api.Domain.ValueObjects;
 
-public class Email : ValueObject
+[ValueObject<string>(conversions: Conversions.EfCoreValueConverter | Conversions.SystemTextJson)]
+public readonly partial struct Email
 {
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    public string Value { get; }
-
-    private Email(string value)
+    private static Validation Validate(string value)
     {
-        Value = value;
-    }
-
-    public static Result<Email> Create(string email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
+        if (string.IsNullOrWhiteSpace(value))
         {
-            return Result.Failure<Email>(new Error("Email.Empty", "El correo electrónico no puede estar vacío."));
+            return Validation.Invalid("El correo electrónico no puede estar vacío.");
         }
 
-        if (!EmailRegex.IsMatch(email))
+        if (!EmailRegex.IsMatch(value))
         {
-            return Result.Failure<Email>(new Error("Email.InvalidFormat", "El formato del correo electrónico es inválido."));
+            return Validation.Invalid("El formato del correo electrónico es inválido.");
         }
 
-        return new Email(email.ToLowerInvariant().Trim());
+        return Validation.Ok;
     }
 
-    protected override IEnumerable<object> GetEqualityComponents()
+    public static Api.Domain.Common.Result<Email> TryCreate(string value)
     {
-        yield return Value;
+        try
+        {
+            return From(value);
+        }
+        catch (ValueObjectValidationException ex)
+        {
+            return Api.Domain.Common.Result.Failure<Email>(new Api.Domain.Common.Error("Email.InvalidFormat", ex.Message));
+        }
     }
 }

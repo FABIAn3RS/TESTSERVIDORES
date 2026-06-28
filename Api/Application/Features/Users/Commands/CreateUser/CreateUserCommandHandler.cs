@@ -19,7 +19,7 @@ public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, Guid>
     public async Task<Result<Guid>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
         // 1. Crear el objeto de valor Email (Valida formato interno)
-        var emailResult = Email.Create(request.Email);
+        var emailResult = Email.TryCreate(request.Email);
         if (emailResult.IsFailure)
         {
             return Result.Failure<Guid>(emailResult.Error);

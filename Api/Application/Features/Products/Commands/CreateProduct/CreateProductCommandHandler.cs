@@ -17,19 +17,32 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
 
     public async Task<Result<Guid>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
-        // 1. Crear el objeto de valor Price (Valida internamente las reglas del negocio)
-        var priceResult = Price.Create(request.PriceAmount, request.Currency);
-        if (priceResult.IsFailure)
+        // 1. Crear los objetos de valor de Vogen
+        var priceAmountResult = MoneyAmount.TryCreate(request.PriceAmount);
+        if (priceAmountResult.IsFailure)
         {
-            return Result.Failure<Guid>(priceResult.Error);
+            return Result.Failure<Guid>(priceAmountResult.Error);
         }
 
-        // 2. Crear la entidad Product (Valida internamente las reglas del negocio)
+        var priceCurrencyResult = Currency.TryCreate(request.Currency);
+        if (priceCurrencyResult.IsFailure)
+        {
+            return Result.Failure<Guid>(priceCurrencyResult.Error);
+        }
+
+        var skuResult = Sku.TryCreate(request.Sku);
+        if (skuResult.IsFailure)
+        {
+            return Result.Failure<Guid>(skuResult.Error);
+        }
+
+        // 2. Crear la entidad Product
         var productResult = Product.Create(
             request.Name,
             request.Description,
-            priceResult.Value,
-            request.Sku);
+            priceAmountResult.Value,
+            priceCurrencyResult.Value,
+            skuResult.Value);
 
         if (productResult.IsFailure)
         {

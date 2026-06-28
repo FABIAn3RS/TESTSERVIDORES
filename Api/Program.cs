@@ -7,9 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllers();
 
-// Registrar DbContext
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseInMemoryDatabase("CleanArchitectureDb"));
+// Registrar DbContext mediante Aspire SQL Server Client
+builder.AddSqlServerDbContext<AppDbContext>("bd");
 
 // Registrar IApplicationDbContext para inyección en los Handlers
 builder.Services.AddScoped<IApplicationDbContext>(provider => 
@@ -23,6 +22,13 @@ builder.Services.AddMediatR(cfg =>
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Sembrar la base de datos con Bogus durante el arranque
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await DbInitializer.SeedAsync(context);
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

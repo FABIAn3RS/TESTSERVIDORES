@@ -1,5 +1,6 @@
 using Api.Application.Features.Users.Commands.CreateUser;
 using Api.Application.Features.Users.Queries.GetUserById;
+using Api.Application.Features.Users.Queries.GetUsers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -25,6 +26,14 @@ public class UsersController : ApiController
             nameof(GetUserById),
             new { id = result.Value },
             result.Value);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetUsers(CancellationToken cancellationToken)
+    {
+        var query = new GetUsersQuery();
+        var result = await Sender.Send(query, cancellationToken);
+        return HandleResult(result);
     }
 
     [HttpGet("{id:guid}")]

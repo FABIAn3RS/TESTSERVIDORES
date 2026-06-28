@@ -1,6 +1,6 @@
 # Guía de Arquitectura: Proyecto API Único (Clean Architecture + Vertical Slices + CQRS)
 
-Esta guía explica la estructura y las directrices para el diseño y desarrollo de la API basada en **Clean Architecture** (Arquitectura Limpia) combinada con **Vertical Slices** (Rebanadas Verticales) y **CQRS** (Command Query Responsibility Segregation) dentro de un **único proyecto de API** en .NET 10.
+Esta guía explica la estructura y las directrices para el diseño y desarrollo de la API basada en **Clean Architecture** (Arquitectura Limpia) combinada con **Vertical Slices** (Rebanadas Verticales) y **CQRS** (Command Query Responsibility Segregation) dentro de un **único proyecto de API** en .NET 10, orquestado bajo la infraestructura de **.NET Aspire 13+**.
 
 ---
 
@@ -9,8 +9,9 @@ Esta guía explica la estructura y las directrices para el diseño y desarrollo 
 1. **Proyecto Único (Single Project)**: Reducimos la complejidad de múltiples proyectos `.csproj`. Toda la lógica está agrupada en carpetas lógicas que representan las capas de Clean Architecture y las rebanadas verticales (Features).
 2. **Slices Verticales (Vertical Slices)**: En lugar de organizar el código puramente por capas técnicas (donde cambiar una funcionalidad requiere editar 4 proyectos), agrupamos el código por **Funcionalidad (Feature)**. Cada Feature contiene su Command/Query, Handler, DTOs y validaciones.
 3. **CQRS**: Separamos las operaciones de escritura (Commands) que cambian el estado del sistema, de las operaciones de lectura (Queries) que solo retornan información sin efectos secundarios.
-4. **Modelo de Dominio Rico (DDD)**: El núcleo del negocio se modela utilizando **Entidades** y **Objetos de Valor (Value Objects)**, encapsulando las reglas de negocio y manteniendo los estados válidos de manera consistente.
+4. **Modelo de Dominio Rico (DDD) con Vogen**: El núcleo del negocio se modela utilizando **Entidades** y **Objetos de Valor (Value Objects)**. Los objetos de valor se implementan utilizando la biblioteca de generación de código **Vogen**, la cual genera structs/classes inmutables, con validación en tiempo de compilación y cero asignaciones de memoria adicionales.
 5. **Pattern Result**: En lugar de lanzar excepciones para flujos de control de negocio o errores de validación, retornamos objetos `Result` que indican de forma explícita si la operación fue exitosa o falló y por qué.
+6. **Orquestación con .NET Aspire 13+**: La API se orquesta en conjunto con bases de datos en contenedores persistentes usando Aspire AppHost. La inyección de dependencias de persistencia se realiza mediante clientes de componentes oficiales de Aspire.
 
 ---
 
@@ -23,12 +24,11 @@ Api/
 │
 ├── Domain/                           # Capa de Dominio (Reglas de negocio puras, sin dependencias externas)
 │   ├── Common/                       # Componentes base del Dominio
-│   │   ├── Entity.cs                 # Clase base para Entidades con Identidad
-│   │   ├── ValueObject.cs            # Clase base para Objetos de Valor (igualdad por propiedades)
+│   │   ├── Entity.cs                 # Clase base reutilizable para Entidades con Identidad
 │   │   ├── Error.cs                  # Representación de un error de negocio
 │   │   └── Result.cs                 # Encapsulación de éxito/falla y retornos de dominio
 │   ├── Entities/                     # Entidades del Dominio (Ej. Product, User)
-│   └── ValueObjects/                 # Objetos de Valor del Dominio (Ej. Price, Email)
+│   └── ValueObjects/                 # Objetos de Valor del Dominio generados con Vogen (Ej. Email, Sku, MoneyAmount, Currency)
 │
 ├── Application/                      # Capa de Aplicación (Orquestación del flujo de datos y CQRS)
 │   ├── Common/                       # Abstracciones y componentes compartidos
@@ -40,93 +40,145 @@ Api/
 │   │       ├── ICommandHandler.cs
 │   │       └── IQueryHandler.cs
 │   └── Features/                     # Rebanadas Verticales agrupadas por Dominio
-│       ├── Products/                 # Funcionalidades del módulo de Productos (ej. CreateProduct, GetProductById)
+│       ├── Products/                 # Funcionalidades del módulo de Productos
 │       └── Users/                    # Funcionalidades del módulo de Usuarios
 │           ├── Commands/             # Acciones que modifican estado (Escrituras)
 │           │   └── CreateUser/       # Feature: Crear Usuario
 │           │       ├── CreateUserCommand.cs
 │           │       └── CreateUserCommandHandler.cs
 │           └── Queries/              # Acciones que retornan datos (Lecturas)
-│               └── GetUserById/      # Feature: Obtener Usuario por ID
-│                   ├── GetUserByIdQuery.cs
-│                   ├── GetUserByIdQueryHandler.cs
-│                   └── UserResponse.cs
+│               ├── GetUserById/      # Feature: Obtener Usuario por ID
+│               │   ├── GetUserByIdQuery.cs
+│               │   ├── GetUserByIdQueryHandler.cs
+│               │   └── UserResponse.cs
+│               └── GetUsers/         # Feature: Listar todos los Usuarios (¡Nuevo!)
+│                   ├── GetUsersQuery.cs
+│                   └── GetUsersQueryHandler.cs
 │
 ├── Infrastructure/                   # Capa de Infraestructura (Implementación de detalles técnicos)
 │   ├── Data/                         # Implementación de EF Core y mapeos de BD
-│   │   └── AppDbContext.cs           # DbContext con mapeos específicos (Owned Types, etc.)
+│   │   ├── AppDbContext.cs           # DbContext con conversores de valor Vogen para persistencia directa
+│   │   └── DbInitializer.cs          # Sembrado de datos (Seeds) automático con Bogus (¡Nuevo!)
 │   └── External/                     # Servicios externos (Ej. APIs, Email, Service Bus)
 │
 └── Controllers/                      # Capa de Presentación (Controladores API tradicionales)
-    ├── ApiController.cs              # Controlador base con mapeo automático de Result a ProblemDetails
-    ├── ProductsController.cs         # Controlador de Productos que despacha a MediatR
-    └── UsersController.cs            # Controlador de Usuarios que despacha a MediatR
+    ├── ApiController.cs              # Base con mapeo automático de Result a ProblemDetails (RFC 7807)
+    ├── ProductsController.cs         # Controlador de Productos
+    └── UsersController.cs            # Controlador de Usuarios (con GET api/users de lista completa)
 ```
 
 ---
 
-## 3. Capa de Dominio (Domain)
+## 3. Capa de Dominio (Domain) y Vogen
 
-El dominio contiene las reglas de negocio puras y es independiente de cualquier base de datos o tecnología externa.
+El dominio contiene las reglas de negocio puras. Los objetos de valor son inmutables y se autovalidan en su construcción gracias a **Vogen**.
 
 ### Componentes Base
-*   [Entity.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Entity.cs): Define la identidad de los objetos de negocio. Compara entidades basadas en su propiedad `Id`.
-*   [ValueObject.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/ValueObject.cs): Define objetos que no tienen identidad propia y se comparan basándose en sus valores/atributos.
-*   [Error.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Error.cs) y [Result.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Result.cs): Implementación del *Result Pattern* para manejar retornos de forma segura y libre de excepciones inesperadas.
+*   [Entity.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Entity.cs): Clase base abstracta genérica que indica únicamente campos y comportamientos reutilizables para entidades con identidad (`Id`). No contiene lógica de objetos de valor manuales.
+*   [Error.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Error.cs) y [Result.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Common/Result.cs): Implementación del *Result Pattern* para flujos seguros de datos.
 
-### Entidades y Objetos de Valor
-*   **Producto & Precio**:
-    *   [Price.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/Price.cs): Encapsula el monto (`Amount`) y la moneda (`Currency`) con reglas de precios no negativos y monedas ISO válidas.
-    *   [Product.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Entities/Product.cs): Entidad producto que utiliza el objeto de valor `Price`.
-*   **Usuario & Correo Electrónico**:
-    *   [Email.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/Email.cs): Objeto de valor que encapsula la validación sintáctica de un correo electrónico mediante expresiones regulares y lo normaliza a minúsculas.
-    *   [User.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Entities/User.cs): Entidad de usuario (con propiedades `FirstName` (nombre), `LastName` (apellido) e `Email`) que encapsula las validaciones de nombres requeridos.
+### Objetos de Valor Generados con Vogen
+Implementados en `/Domain/ValueObjects/`:
+*   [Email.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/Email.cs): Valida el formato del correo usando regex y lo convierte a minúsculas. Posee un método helper `TryCreate` para interactuar fluidamente con el `Result Pattern`.
+*   [Sku.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/Sku.cs): Valida que el código de stock del producto no sea vacío.
+*   [MoneyAmount.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/MoneyAmount.cs): Valida que el monto del producto no sea negativo.
+*   [Currency.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/ValueObjects/Currency.cs): Valida que el formato de moneda sea de exactamente 3 caracteres ISO (ej. USD).
+
+### Entidades
+*   [Product.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Entities/Product.cs): Utiliza los objetos de valor de Vogen `MoneyAmount`, `Currency` y `Sku`.
+*   [User.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Domain/Entities/User.cs): Representa un usuario con `FirstName`, `LastName` e `Email`.
 
 ---
 
 ## 4. Capa de Aplicación (Application)
 
-Implementa los casos de uso del sistema estructurados como **Vertical Slices** y despachados usando CQRS a través de MediatR.
-
-### Base de CQRS
-Definido en [Application/Common/Messaging/](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Messaging/):
-*   [ICommand.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Messaging/ICommand.cs) e [ICommandHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Messaging/ICommandHandler.cs): Operaciones de escritura.
-*   [IQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Messaging/IQuery.cs) e [IQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Messaging/IQueryHandler.cs): Operaciones de lectura.
+CQRS a través de MediatR y Vertical Slices.
 
 ### Rebanadas Verticales de Usuario (Users Slices)
 *   **Crear Usuario**:
-    *   [CreateUserCommand.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommand.cs): Entrada con los datos de creación (`FirstName`, `LastName`, `Email`).
-    *   [CreateUserCommandHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommandHandler.cs): Ejecuta la validación sintáctica del correo, verifica en base de datos que el correo electrónico sea único, crea la entidad `User` y la persiste.
+    *   [CreateUserCommand.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommand.cs): Entrada inmutable de creación.
+    *   [CreateUserCommandHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommandHandler.cs): Usa `Email.TryCreate` para validar el formato. Si es correcto, valida la unicidad del email contra la BD (comparando strings `u.Email.Value == emailResult.Value.Value`) y persiste el usuario.
 *   **Obtener Usuario por ID**:
-    *   [GetUserByIdQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQuery.cs): Parámetro de búsqueda `Id`.
-    *   [UserResponse.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/UserResponse.cs): DTO inmutable plano de salida.
-    *   [GetUserByIdQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQueryHandler.cs): Carga de datos no trackeados (`AsNoTracking()`) y mapeo a DTO.
+    *   [GetUserByIdQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQuery.cs): Consulta de búsqueda.
+    *   [UserResponse.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/UserResponse.cs): DTO de salida.
+    *   [GetUserByIdQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQueryHandler.cs): Retorna la información leyendo la propiedad `.Value` del struct inmutable `Email`.
+*   **Listar Usuarios**:
+    *   [GetUsersQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUsers/GetUsersQuery.cs): Consulta de listado completo.
+    *   [GetUsersQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUsers/GetUsersQueryHandler.cs): Carga de datos no trackeados (`AsNoTracking()`), mapeo a DTO `UserResponse` y retorno de la lista.
 
 ---
 
-## 5. Capa de Infraestructura (Infrastructure)
+## 5. Capa de Infraestructura (Infrastructure) y Persistencia
 
-Implementación del almacenamiento físico y detalles de configuración.
+### Conversores de Valor en EF Core (Value Converters)
+Para persistir los objetos de valor Vogen de forma transparente, se configuran conversores de base de datos en [AppDbContext.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Infrastructure/Data/AppDbContext.cs). 
+Vogen genera de forma automática una clase anidada `EfCoreValueConverter` por cada objeto de valor que tenga configurado `conversions: Conversions.EfCoreValueConverter`.
 
-### Persistencia y Mapeo en EF Core
-*   [IApplicationDbContext.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Common/Data/IApplicationDbContext.cs) define las colecciones `Products` y `Users`.
-*   [AppDbContext.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Infrastructure/Data/AppDbContext.cs) implementa las colecciones y configura el comportamiento relacional:
-    *   `OwnsOne` para `Price` (mapeando columnas `PriceAmount` y `PriceCurrency`).
-    *   `OwnsOne` para `Email` (mapeando columna `Email` con longitud máxima 255 caracteres y un **Índice Único** para forzar unicidad a nivel base de datos).
+Esto permite mapear los campos directamente como columnas primitivas en lugar de utilizar entidades relacionadas u Owned Types complejos:
+```csharp
+// Mapeo del Objeto de Valor Email (Vogen)
+entity.Property(u => u.Email)
+    .HasConversion<Email.EfCoreValueConverter>()
+    .HasColumnName("Email")
+    .HasMaxLength(255)
+    .IsRequired();
+
+// Creación de índices a nivel de base de datos directamente
+entity.HasIndex(u => u.Email).IsUnique();
+```
+
+Del mismo modo, para la entidad `Product` mapeamos `Sku`, `PriceAmount` y `PriceCurrency` usando sus respectivos conversores.
+
+### Sembrado de Datos Automático con Bogus (Seeds)
+En [DbInitializer.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Infrastructure/Data/DbInitializer.cs) se implementa la lógica de inicialización y sembrado asíncrono.
+Utilizando la biblioteca **Bogus**, generamos datos realistas de prueba en español si la base de datos se encuentra vacía:
+```csharp
+var userFaker = new Faker<User>("es")
+    .CustomInstantiator(f =>
+    {
+        var firstName = f.Name.FirstName();
+        var lastName = f.Name.LastName();
+        var emailStr = f.Internet.Email(firstName, lastName);
+        var email = Email.From(emailStr);
+
+        return User.Create(firstName, lastName, email).Value;
+    });
+
+var users = userFaker.Generate(15);
+context.Users.AddRange(users);
+await context.SaveChangesAsync();
+```
 
 ---
 
-## 6. Capa de Presentación (Controllers/Endpoints)
+## 6. Registro de Dependencias y Orquestación con .NET Aspire 13+
 
-*   [ApiController.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Controllers/ApiController.cs): Centraliza el tratamiento de respuestas `Result` y mapea los errores a respuestas estándar `ProblemDetails`.
-*   [ProductsController.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Controllers/ProductsController.cs): Controlador REST para Productos.
-*   [UsersController.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Controllers/UsersController.cs): Controlador REST para Usuarios que expone los métodos `POST` y `GET`.
+El archivo [Program.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Program.cs) y la infraestructura se configuran de la siguiente manera:
 
----
+1.  **Conexión SQL Server en Aspire**:
+    En lugar de configurar cadenas de conexión manuales, registramos el DbContext utilizando el componente oficial de Aspire:
+    ```csharp
+    // Registra el DbContext buscando la referencia "bd" configurada en Api.AppHost (AppHost.cs)
+    builder.AddSqlServerDbContext<AppDbContext>("bd");
+    ```
+2.  **Orquestación en AppHost**:
+    El proyecto [AppHost.cs](file:///C:/Users/Virus/Downloads/TESTING/Api.AppHost/AppHost.cs) define el recurso de base de datos SQL Server y su enlace con la API:
+    ```csharp
+    var bd = builder.AddSqlServer("bdserver")
+        .WithLifetime(ContainerLifetime.Persistent)
+        .AddDatabase("bd");
 
-## 7. Registro de Dependencias
-
-Configurado en [Program.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Program.cs):
-*   Inyección de `AppDbContext` con base de datos en memoria.
-*   Resolución de `IApplicationDbContext` para desacoplamiento en los Handlers.
-*   Escaneo automático de handlers de MediatR.
+    builder.AddProject<Projects.Api>("api")
+        .WithExternalHttpEndpoints()
+        .WithReference(bd)
+        .WaitFor(bd);
+    ```
+3.  **Sembrado en el Arranque**:
+    Al arrancar la aplicación, se resuelve el DbContext y se ejecuta la siembra de datos:
+    ```csharp
+    using (var scope = app.Services.CreateScope())
+    {
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await DbInitializer.SeedAsync(context);
+    }
+    ```

@@ -31,9 +31,9 @@ public class GetProductByIdQueryHandler : IQueryHandler<GetProductByIdQuery, Pro
             product.Id,
             product.Name,
             product.Description,
-            product.Price.Amount,
-            product.Price.Currency,
-            product.Sku);
+            product.PriceAmount.Value,
+            product.PriceCurrency.Value,
+            product.Sku.Value);
 
         return response;
     }
