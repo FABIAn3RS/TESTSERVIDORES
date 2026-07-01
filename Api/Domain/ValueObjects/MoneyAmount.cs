@@ -23,7 +23,9 @@ public readonly partial struct MoneyAmount
         }
         catch (ValueObjectValidationException ex)
         {
-            return Api.Domain.Common.Result.Failure<MoneyAmount>(new Api.Domain.Common.Error("MoneyAmount.Invalid", ex.Message));
+            return Api.Domain.Common.Result.Failure<MoneyAmount>(
+                new Api.Domain.Common.Error("MoneyAmount.Invalid", ex.Message)
+            );
         }
     }
 }

@@ -12,12 +12,14 @@ public class Product : Entity<Guid>
     public Sku Sku { get; private set; }
 
     private Product(
-        Guid id, 
-        string name, 
-        string description, 
-        MoneyAmount priceAmount, 
-        Currency priceCurrency, 
-        Sku sku) : base(id)
+        Guid id,
+        string name,
+        string description,
+        MoneyAmount priceAmount,
+        Currency priceCurrency,
+        Sku sku
+    )
+        : base(id)
     {
         Name = name;
         Description = description;
@@ -29,25 +31,29 @@ public class Product : Entity<Guid>
     private Product() { } // Requerido por EF Core
 
     public static Result<Product> Create(
-        string name, 
-        string description, 
-        MoneyAmount priceAmount, 
-        Currency priceCurrency, 
-        Sku sku)
+        string name,
+        string description,
+        MoneyAmount priceAmount,
+        Currency priceCurrency,
+        Sku sku
+    )
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return Result.Failure<Product>(new Error("Product.NameRequired", "El nombre del producto es requerido."));
+            return Result.Failure<Product>(
+                new Error("Product.NameRequired", "El nombre del producto es requerido.")
+            );
         }
 
         return new Product(Guid.NewGuid(), name, description, priceAmount, priceCurrency, sku);
     }
 
     public void UpdateDetails(
-        string name, 
-        string description, 
-        MoneyAmount priceAmount, 
-        Currency priceCurrency)
+        string name,
+        string description,
+        MoneyAmount priceAmount,
+        Currency priceCurrency
+    )
     {
         Name = name;
         Description = description;

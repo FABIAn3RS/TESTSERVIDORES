@@ -23,7 +23,9 @@ public readonly partial struct Sku
         }
         catch (ValueObjectValidationException ex)
         {
-            return Api.Domain.Common.Result.Failure<Sku>(new Api.Domain.Common.Error("Sku.Invalid", ex.Message));
+            return Api.Domain.Common.Result.Failure<Sku>(
+                new Api.Domain.Common.Error("Sku.Invalid", ex.Message)
+            );
         }
     }
 }

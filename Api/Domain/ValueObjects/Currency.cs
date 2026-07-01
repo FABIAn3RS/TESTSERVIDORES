@@ -9,7 +9,9 @@ public readonly partial struct Currency
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length != 3)
         {
-            return Validation.Invalid("La moneda debe tener un formato de 3 caracteres ISO (ej. USD).");
+            return Validation.Invalid(
+                "La moneda debe tener un formato de 3 caracteres ISO (ej. USD)."
+            );
         }
 
         return Validation.Ok;
@@ -23,7 +25,9 @@ public readonly partial struct Currency
         }
         catch (ValueObjectValidationException ex)
         {
-            return Api.Domain.Common.Result.Failure<Currency>(new Api.Domain.Common.Error("Currency.Invalid", ex.Message));
+            return Api.Domain.Common.Result.Failure<Currency>(
+                new Api.Domain.Common.Error("Currency.Invalid", ex.Message)
+            );
         }
     }
 }

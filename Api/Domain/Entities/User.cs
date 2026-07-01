@@ -9,7 +9,8 @@ public class User : Entity<Guid>
     public string LastName { get; private set; } = string.Empty;
     public Email Email { get; private set; }
 
-    private User(Guid id, string firstName, string lastName, Email email) : base(id)
+    private User(Guid id, string firstName, string lastName, Email email)
+        : base(id)
     {
         FirstName = firstName;
         LastName = lastName;
@@ -22,12 +23,16 @@ public class User : Entity<Guid>
     {
         if (string.IsNullOrWhiteSpace(firstName))
         {
-            return Result.Failure<User>(new Error("User.FirstNameRequired", "El nombre es requerido."));
+            return Result.Failure<User>(
+                new Error("User.FirstNameRequired", "El nombre es requerido.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(lastName))
         {
-            return Result.Failure<User>(new Error("User.LastNameRequired", "El apellido es requerido."));
+            return Result.Failure<User>(
+                new Error("User.LastNameRequired", "El apellido es requerido.")
+            );
         }
 
         return new User(Guid.NewGuid(), firstName, lastName, email);

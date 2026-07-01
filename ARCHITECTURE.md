@@ -7,11 +7,12 @@ Esta guía explica la estructura y las directrices para el diseño y desarrollo 
 ## 1. Principios de Diseño
 
 1. **Proyecto Único (Single Project)**: Reducimos la complejidad de múltiples proyectos `.csproj`. Toda la lógica está agrupada en carpetas lógicas que representan las capas de Clean Architecture y las rebanadas verticales (Features).
-2. **Slices Verticales (Vertical Slices)**: En lugar de organizar el código puramente por capas técnicas (donde cambiar una funcionalidad requiere editar 4 proyectos), agrupamos el código por **Funcionalidad (Feature)**. Cada Feature contiene su Command/Query, Handler, DTOs y validaciones.
+2. **Slices Verticales de Archivo Único (Single-File Vertical Slices)**: Cada funcionalidad (Feature) se encapsula completamente en **un único archivo** que contiene su Controller Action (vía clase parcial del controlador), Command/Query, DTOs, Handler y lógicas de validación/mapeo asociadas. Esto maximiza la cohesión, minimiza la dispersión de archivos y simplifica el mantenimiento.
 3. **CQRS**: Separamos las operaciones de escritura (Commands) que cambian el estado del sistema, de las operaciones de lectura (Queries) que solo retornan información sin efectos secundarios.
 4. **Modelo de Dominio Rico (DDD) con Vogen**: El núcleo del negocio se modela utilizando **Entidades** y **Objetos de Valor (Value Objects)**. Los objetos de valor se implementan utilizando la biblioteca de generación de código **Vogen**, la cual genera structs/classes inmutables, con validación en tiempo de compilación y cero asignaciones de memoria adicionales.
 5. **Pattern Result**: En lugar de lanzar excepciones para flujos de control de negocio o errores de validación, retornamos objetos `Result` que indican de forma explícita si la operación fue exitosa o falló y por qué.
 6. **Orquestación con .NET Aspire 13+**: La API se orquesta en conjunto con bases de datos en contenedores persistentes usando Aspire AppHost. La inyección de dependencias de persistencia se realiza mediante clientes de componentes oficiales de Aspire.
+7. **Controladores**: La capa de presentación expone sus endpoints mediante controladores estándar en la carpeta `/Controllers` (ProductsController y UsersController) declarados como clases parciales, delegando sus acciones directamente dentro de los archivos de cada Feature para mantener la estructura de Slice Vertical auto-contenido.
 
 ---
 
@@ -39,32 +40,34 @@ Api/
 │   │       ├── IQuery.cs
 │   │       ├── ICommandHandler.cs
 │   │       └── IQueryHandler.cs
-│   └── Features/                     # Rebanadas Verticales agrupadas por Dominio
+│   └── Features/                     # Rebanadas Verticales de Archivo Único por Feature
 │       ├── Products/                 # Funcionalidades del módulo de Productos
+│       │   ├── Commands/
+│       │   │   └── CreateProduct/
+│       │   │       └── CreateProduct.cs  # Archivo único: Controller Action, Command, Validator y Handler
+│       │   └── Queries/
+│       │       └── GetProductById/
+│       │           └── GetProductById.cs # Archivo único: Controller Action, Query, Validator, DTO (Response) y Handler
 │       └── Users/                    # Funcionalidades del módulo de Usuarios
-│           ├── Commands/             # Acciones que modifican estado (Escrituras)
-│           │   └── CreateUser/       # Feature: Crear Usuario
-│           │       ├── CreateUserCommand.cs
-│           │       └── CreateUserCommandHandler.cs
-│           └── Queries/              # Acciones que retornan datos (Lecturas)
-│               ├── GetUserById/      # Feature: Obtener Usuario por ID
-│               │   ├── GetUserByIdQuery.cs
-│               │   ├── GetUserByIdQueryHandler.cs
-│               │   └── UserResponse.cs
-│               └── GetUsers/         # Feature: Listar todos los Usuarios (¡Nuevo!)
-│                   ├── GetUsersQuery.cs
-│                   └── GetUsersQueryHandler.cs
+│           ├── Commands/
+│           │   └── CreateUser/
+│           │       └── CreateUser.cs     # Archivo único: Controller Action, Command, Validator y Handler
+│           └── Queries/
+│               ├── GetUserById/
+│               │   └── GetUserById.cs    # Archivo único: Controller Action, Query, Validator, DTO (Response) y Handler
+│               └── GetUsers/
+│                   └── GetUsers.cs       # Archivo único: Controller Action, Query, Validator y Handler
 │
 ├── Infrastructure/                   # Capa de Infraestructura (Implementación de detalles técnicos)
 │   ├── Data/                         # Implementación de EF Core y mapeos de BD
 │   │   ├── AppDbContext.cs           # DbContext con conversores de valor Vogen para persistencia directa
-│   │   └── DbInitializer.cs          # Sembrado de datos (Seeds) automático con Bogus (¡Nuevo!)
+│   │   └── DbInitializer.cs          # Sembrado de datos (Seeds) automático con Bogus
 │   └── External/                     # Servicios externos (Ej. APIs, Email, Service Bus)
 │
 └── Controllers/                      # Capa de Presentación (Controladores API tradicionales)
     ├── ApiController.cs              # Base con mapeo automático de Result a ProblemDetails (RFC 7807)
     ├── ProductsController.cs         # Controlador de Productos
-    └── UsersController.cs            # Controlador de Usuarios (con GET api/users de lista completa)
+    └── UsersController.cs            # Controlador de Usuarios (con GET api/users)
 ```
 
 ---
@@ -90,21 +93,20 @@ Implementados en `/Domain/ValueObjects/`:
 
 ---
 
-## 4. Capa de Aplicación (Application)
+## 4. Capa de Aplicación (Application) y Features de Archivo Único
 
-CQRS a través de MediatR y Vertical Slices.
+CQRS a través de MediatR y Vertical Slices. Cada Feature se define en un único archivo físico que agrupa todas sus clases asociadas:
 
-### Rebanadas Verticales de Usuario (Users Slices)
+*   **Crear Producto**:
+    *   [CreateProduct.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Products/Commands/CreateProduct/CreateProduct.cs): Contiene la acción parcial del controlador `ProductsController`, el request record `CreateProductCommand`, la clase de validación `CreateProductCommandValidator` y su correspondiente `CreateProductCommandHandler`.
+*   **Obtener Producto por ID**:
+    *   [GetProductById.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Products/Queries/GetProductById/GetProductById.cs): Contiene la acción parcial del controlador `ProductsController`, la consulta `GetProductByIdQuery`, el validador `GetProductByIdQueryValidator`, el DTO de salida `ProductResponse` y su `GetProductByIdQueryHandler`.
 *   **Crear Usuario**:
-    *   [CreateUserCommand.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommand.cs): Entrada inmutable de creación.
-    *   [CreateUserCommandHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUserCommandHandler.cs): Usa `Email.TryCreate` para validar el formato. Si es correcto, valida la unicidad del email contra la BD (comparando strings `u.Email.Value == emailResult.Value.Value`) y persiste el usuario.
+    *   [CreateUser.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Commands/CreateUser/CreateUser.cs): Contiene la acción parcial del controlador `UsersController`, el comando `CreateUserCommand`, el validador `CreateUserCommandValidator` y su `CreateUserCommandHandler`.
 *   **Obtener Usuario por ID**:
-    *   [GetUserByIdQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQuery.cs): Consulta de búsqueda.
-    *   [UserResponse.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/UserResponse.cs): DTO de salida.
-    *   [GetUserByIdQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserByIdQueryHandler.cs): Retorna la información leyendo la propiedad `.Value` del struct inmutable `Email`.
+    *   [GetUserById.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUserById/GetUserById.cs): Contiene la acción parcial del controlador `UsersController`, la consulta `GetUserByIdQuery`, el validador `GetUserByIdQueryValidator`, el DTO de salida `UserResponse` y su `GetUserByIdQueryHandler`.
 *   **Listar Usuarios**:
-    *   [GetUsersQuery.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUsers/GetUsersQuery.cs): Consulta de listado completo.
-    *   [GetUsersQueryHandler.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUsers/GetUsersQueryHandler.cs): Carga de datos no trackeados (`AsNoTracking()`), mapeo a DTO `UserResponse` y retorno de la lista.
+    *   [GetUsers.cs](file:///C:/Users/Virus/Downloads/TESTING/Api/Application/Features/Users/Queries/GetUsers/GetUsers.cs): Contiene la acción parcial del controlador `UsersController`, la consulta `GetUsersQuery`, el validador `GetUsersQueryValidator` y su `GetUsersQueryHandler`.
 
 ---
 

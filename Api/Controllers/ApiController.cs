@@ -39,12 +39,23 @@ public abstract class ApiController : ControllerBase
     {
         return result.Error.Code switch
         {
-            var code when code.EndsWith("NotFound") || code.EndsWith("NotFound") => 
-                NotFound(CreateProblemDetails("No Encontrado", StatusCodes.Status404NotFound, result.Error)),
-            var code when code.EndsWith("Validation") || code.EndsWith("Invalid") => 
-                BadRequest(CreateProblemDetails("Error de Validación", StatusCodes.Status400BadRequest, result.Error)),
-            _ => 
-                BadRequest(CreateProblemDetails("Petición Incorrecta", StatusCodes.Status400BadRequest, result.Error))
+            var code when code.EndsWith("NotFound") || code.EndsWith("NotFound") => NotFound(
+                CreateProblemDetails("No Encontrado", StatusCodes.Status404NotFound, result.Error)
+            ),
+            var code when code.EndsWith("Validation") || code.EndsWith("Invalid") => BadRequest(
+                CreateProblemDetails(
+                    "Error de Validación",
+                    StatusCodes.Status400BadRequest,
+                    result.Error
+                )
+            ),
+            _ => BadRequest(
+                CreateProblemDetails(
+                    "Petición Incorrecta",
+                    StatusCodes.Status400BadRequest,
+                    result.Error
+                )
+            ),
         };
     }
 
@@ -55,7 +66,7 @@ public abstract class ApiController : ControllerBase
             Title = title,
             Status = status,
             Detail = error.Message,
-            Extensions = { { "errorCode", error.Code } }
+            Extensions = { { "errorCode", error.Code } },
         };
     }
 }

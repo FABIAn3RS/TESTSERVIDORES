@@ -11,12 +11,12 @@ builder.Services.AddControllers();
 builder.AddSqlServerDbContext<AppDbContext>("bd");
 
 // Registrar IApplicationDbContext para inyección en los Handlers
-builder.Services.AddScoped<IApplicationDbContext>(provider => 
-    provider.GetRequiredService<AppDbContext>());
+builder.Services.AddScoped<IApplicationDbContext>(provider =>
+    provider.GetRequiredService<AppDbContext>()
+);
 
 // Registrar MediatR escaneando el ensamblado de la API
-builder.Services.AddMediatR(cfg => 
-    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -43,4 +43,3 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
-

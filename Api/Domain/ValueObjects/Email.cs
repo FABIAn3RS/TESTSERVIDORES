@@ -8,7 +8,8 @@ public readonly partial struct Email
 {
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase
+    );
 
     private static Validation Validate(string value)
     {
@@ -33,7 +34,9 @@ public readonly partial struct Email
         }
         catch (ValueObjectValidationException ex)
         {
-            return Api.Domain.Common.Result.Failure<Email>(new Api.Domain.Common.Error("Email.InvalidFormat", ex.Message));
+            return Api.Domain.Common.Result.Failure<Email>(
+                new Api.Domain.Common.Error("Email.InvalidFormat", ex.Message)
+            );
         }
     }
 }
