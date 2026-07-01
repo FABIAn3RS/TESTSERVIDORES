@@ -63,7 +63,7 @@ namespace Api.Application.Features.Users.Commands.CreateUser
 
             var emailResult = Email.TryCreate(request.Email);
             var emailExists = await _context.Users.AnyAsync(
-                u => u.Email.Value == emailResult.Value.Value,
+                u => u.Email == emailResult.Value,
                 cancellationToken
             );
 
