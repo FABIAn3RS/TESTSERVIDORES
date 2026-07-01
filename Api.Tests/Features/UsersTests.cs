@@ -166,4 +166,32 @@ public class UsersTests : BaseIntegrationTest
         result.IsFailure.ShouldBeTrue();
         result.Error.Code.ShouldBe("Email.InvalidFormat");
     }
+
+    [Test]
+    public async Task GetUserById_ShouldReturnFailure_WhenUserDoesNotExist_ThroughMediator()
+    {
+        // Arrange
+        var nonExistentId = Guid.NewGuid();
+
+        // Act
+        var query = new GetUserByIdQuery(nonExistentId);
+        var result = await Sender.Send(query);
+
+        // Assert
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("User.NotFound");
+    }
+
+    [Test]
+    public async Task GetUserById_ShouldReturnNotFound_WhenUserDoesNotExist_ThroughMvcTesting()
+    {
+        // Arrange
+        var nonExistentId = Guid.NewGuid();
+
+        // Act
+        var response = await HttpClient.GetAsync($"/api/users/{nonExistentId}");
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }
