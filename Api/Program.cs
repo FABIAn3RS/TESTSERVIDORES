@@ -1,4 +1,3 @@
-using Api.Application.Common.Data;
 using Api.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,10 +9,6 @@ builder.Services.AddControllers();
 // Registrar DbContext mediante Aspire SQL Server Client
 builder.AddSqlServerDbContext<AppDbContext>("bd");
 
-// Registrar IApplicationDbContext para inyección en los Handlers
-builder.Services.AddScoped<IApplicationDbContext>(provider =>
-    provider.GetRequiredService<AppDbContext>()
-);
 
 // Registrar MediatR escaneando el ensamblado de la API
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));

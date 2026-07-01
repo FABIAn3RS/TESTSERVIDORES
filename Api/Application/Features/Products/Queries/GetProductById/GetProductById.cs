@@ -1,6 +1,6 @@
-using Api.Application.Common.Data;
 using Api.Application.Common.Messaging;
 using Api.Domain.Common;
+using Api.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,9 +35,9 @@ namespace Api.Application.Features.Products.Queries.GetProductById
 
     public class GetProductByIdQueryHandler : IQueryHandler<GetProductByIdQuery, ProductResponse>
     {
-        private readonly IApplicationDbContext _context;
+        private readonly AppDbContext _context;
 
-        public GetProductByIdQueryHandler(IApplicationDbContext context)
+        public GetProductByIdQueryHandler(AppDbContext context)
         {
             _context = context;
         }

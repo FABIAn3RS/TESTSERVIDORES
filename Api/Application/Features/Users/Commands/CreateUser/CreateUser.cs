@@ -1,8 +1,8 @@
-using Api.Application.Common.Data;
 using Api.Application.Common.Messaging;
 using Api.Domain.Common;
 using Api.Domain.Entities;
 using Api.Domain.ValueObjects;
+using Api.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -42,9 +42,9 @@ namespace Api.Application.Features.Users.Commands.CreateUser
 
     public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, Guid>
     {
-        private readonly IApplicationDbContext _context;
+        private readonly AppDbContext _context;
 
-        public CreateUserCommandHandler(IApplicationDbContext context)
+        public CreateUserCommandHandler(AppDbContext context)
         {
             _context = context;
         }

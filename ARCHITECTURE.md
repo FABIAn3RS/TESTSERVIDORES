@@ -33,8 +33,6 @@ Api/
 │
 ├── Application/                      # Capa de Aplicación (Orquestación del flujo de datos y CQRS)
 │   ├── Common/                       # Abstracciones y componentes compartidos
-│   │   ├── Data/                     # Interfaces de persistencia
-│   │   │   └── IApplicationDbContext.cs
 │   │   └── Messaging/                # Contratos bases para CQRS con MediatR
 │   │       ├── ICommand.cs
 │   │       ├── IQuery.cs

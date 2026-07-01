@@ -1,8 +1,8 @@
-using Api.Application.Common.Data;
 using Api.Application.Common.Messaging;
 using Api.Domain.Common;
 using Api.Domain.Entities;
 using Api.Domain.ValueObjects;
+using Api.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -51,9 +51,9 @@ namespace Api.Application.Features.Products.Commands.CreateProduct
 
     public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand, Guid>
     {
-        private readonly IApplicationDbContext _context;
+        private readonly AppDbContext _context;
 
-        public CreateProductCommandHandler(IApplicationDbContext context)
+        public CreateProductCommandHandler(AppDbContext context)
         {
             _context = context;
         }

@@ -1,11 +1,10 @@
-using Api.Application.Common.Data;
 using Api.Domain.Entities;
 using Api.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Infrastructure.Data;
 
-public class AppDbContext : DbContext, IApplicationDbContext
+public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options) { }

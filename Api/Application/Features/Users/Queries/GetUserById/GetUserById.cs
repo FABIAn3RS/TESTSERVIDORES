@@ -1,6 +1,6 @@
-using Api.Application.Common.Data;
 using Api.Application.Common.Messaging;
 using Api.Domain.Common;
+using Api.Infrastructure.Data;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -28,9 +28,9 @@ namespace Api.Application.Features.Users.Queries.GetUserById
 
     public class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, UserResponse>
     {
-        private readonly IApplicationDbContext _context;
+        private readonly AppDbContext _context;
 
-        public GetUserByIdQueryHandler(IApplicationDbContext context)
+        public GetUserByIdQueryHandler(AppDbContext context)
         {
             _context = context;
         }
