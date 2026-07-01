@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Respawn;
 
+using Api.Tests.Infrastructure;
+
 namespace Api.Tests;
 
 [SetUpFixture]
@@ -60,7 +62,6 @@ public class AssemblySetup
     {
         if (_respawner == null)
         {
-            // Note: Since SQL Server might have constraint checking, we configure Respawner.
             _respawner = await Respawner.CreateAsync(ConnectionString, new RespawnerOptions
             {
                 DbAdapter = DbAdapter.SqlServer,

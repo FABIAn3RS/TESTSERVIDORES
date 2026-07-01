@@ -1,8 +1,9 @@
+using Api.Tests;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
-namespace Api.Tests;
+namespace Api.Tests.Infrastructure;
 
 [TestFixture]
 public abstract class BaseIntegrationTest
