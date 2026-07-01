@@ -9,7 +9,6 @@ builder.Services.AddControllers();
 // Registrar DbContext mediante Aspire SQL Server Client
 builder.AddSqlServerDbContext<AppDbContext>("bd");
 
-
 // Registrar MediatR escaneando el ensamblado de la API
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 

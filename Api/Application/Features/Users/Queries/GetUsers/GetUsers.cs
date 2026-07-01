@@ -8,13 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Application.Features.Users.Queries.GetUsers
 {
-    public record GetUsersQuery(int PageNumber = 1, int PageSize = 10) : IQuery<PagedList<UserResponse>>;
+    public record GetUsersQuery(int PageNumber = 1, int PageSize = 10)
+        : IQuery<PagedList<UserResponse>>;
 
-    public record PagedList<T>(
-        List<T> Items,
-        int PageNumber,
-        int PageSize,
-        int TotalCount)
+    public record PagedList<T>(List<T> Items, int PageNumber, int PageSize, int TotalCount)
     {
         public bool HasNextPage => PageNumber * PageSize < TotalCount;
         public bool HasPreviousPage => PageNumber > 1;
@@ -27,14 +24,20 @@ namespace Api.Application.Features.Users.Queries.GetUsers
             if (query.PageNumber < 1)
             {
                 return Result.Failure(
-                    new Error("Users.PageNumberInvalid", "El número de página debe ser mayor o igual a 1.")
+                    new Error(
+                        "Users.PageNumberInvalid",
+                        "El número de página debe ser mayor o igual a 1."
+                    )
                 );
             }
 
             if (query.PageSize < 1)
             {
                 return Result.Failure(
-                    new Error("Users.PageSizeInvalid", "El tamaño de página debe ser mayor o igual a 1.")
+                    new Error(
+                        "Users.PageSizeInvalid",
+                        "El tamaño de página debe ser mayor o igual a 1."
+                    )
                 );
             }
 
@@ -112,4 +115,3 @@ namespace Api.Controllers
         }
     }
 }
-
